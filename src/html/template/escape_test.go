@@ -9,6 +9,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"internal/testenv"
+	"io"
 	"os"
 	"strings"
 	"testing"
@@ -470,6 +471,11 @@ func TestEscape(t *testing.T) {
 			"HTML doctype not case-insensitive",
 			"<!doCtYPE htMl>Hello, World!",
 			"<!doCtYPE htMl>Hello, World!",
+		},
+		{
+			"Truncated doctype",
+			"a < b <!DOCTYP",
+			"a &lt; b &lt;!DOCTYP",
 		},
 		{
 			"No doctype injection",
@@ -2283,6 +2289,21 @@ func BenchmarkEscapedExecutePage(b *testing.B) {
 			b.Fatal(err)
 		}
 		buf.Reset()
+	}
+}
+
+func BenchmarkEscapeLiteralLessThan(b *testing.B) {
+	for _, n := range []int{1, 100, 1000} {
+		b.Run(fmt.Sprint(n), func(b *testing.B) {
+			text := "<p>" + strings.Repeat("a < b and more text ", n) + "</p>"
+			b.ReportAllocs()
+			for b.Loop() {
+				tmpl := Must(New("t").Parse(text))
+				if err := tmpl.Execute(io.Discard, nil); err != nil {
+					b.Fatal(err)
+				}
+			}
+		})
 	}
 }
 
